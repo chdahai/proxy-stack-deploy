@@ -185,7 +185,7 @@ async function load() {
     document.getElementById('footer-time').textContent = '更新时间 ' + d.time + ' (UTC+8)';
 
     const t = d.traffic;
-    document.getElementById('traffic-month').textContent = t.official ? ('下次重置 ' + (t.reset_at || '')) : (t.month || '');
+    document.getElementById('traffic-month').textContent = t.month || '';
     document.getElementById('traffic-remaining').innerHTML = (t.remaining / GB).toFixed(2) + '<small>GB 剩余</small>';
     document.getElementById('traffic-percent').innerHTML = t.percent.toFixed(2) + '<small>% 已用</small>';
     document.getElementById('traffic-used').textContent = '已用 ' + fmtBytes(t.total) + ' / ' + fmtBytes(t.quota);

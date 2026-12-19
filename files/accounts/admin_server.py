@@ -14,7 +14,6 @@ import string
 import subprocess
 import threading
 import time
-import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,14 +25,11 @@ CONFIG_FILE = os.path.join(BASE_DIR, "config.json")
 AUTH_FILE = os.path.join(BASE_DIR, "auth.json")
 LOCK_FILE = os.path.join(BASE_DIR, ".lock")
 HTML_FILE = os.path.join(BASE_DIR, "admin.html")
-STATUSPAGE_CONFIG = "/opt/statuspage/config.json"
 CST = timezone(timedelta(hours=8))
 
 _sessions = {}
 _sessions_lock = threading.Lock()
 _login_attempts = {}
-_ry_cache = {"t": 0.0, "data": None}
-_ry_lock = threading.Lock()
 
 
 class FileLock:
@@ -140,47 +136,6 @@ def cycle_start(now, cfg):
 
 def get_cfg():
     return load_json(CONFIG_FILE, {})
-
-
-def fetch_rainyun():
-    cfg = load_json(STATUSPAGE_CONFIG, {})
-    token = str(cfg.get("rainyun_token") or "").strip()
-    if not token:
-        return None
-    now = time.time()
-    with _ry_lock:
-        if _ry_cache["data"] is not None and now - _ry_cache["t"] < 60:
-            return _ry_cache["data"]
-    try:
-        req = urllib.request.Request(
-            "https://api.v2.rainyun.com/product/rcs/?options=%7B%7D",
-            headers={"Authorization": "Bearer " + token, "Accept": "application/json", "User-Agent": "AdminPanel/1.0"},
-        )
-        with urllib.request.urlopen(req, timeout=6) as r:
-            data = json.loads(r.read().decode("utf-8", errors="replace"))
-        recs = (data.get("data") or {}).get("Records") or []
-        sid = str(cfg.get("server_id") or "")
-        rec = next((x for x in recs if sid and str(x.get("ID")) == sid), recs[0] if recs else None)
-        if not rec:
-            return None
-        plan = rec.get("Plan") or {}
-        quota = int(plan.get("traffic_base_gb") or 1024) * 1024 ** 3
-        remaining = max(0, int(rec.get("TrafficBytes") or 0))
-        used = max(0, quota - remaining)
-        reset_ts = int(rec.get("TrafficResetDate") or 0)
-        out = {
-            "quota": quota,
-            "used": used,
-            "remaining": remaining,
-            "percent": round(min(100.0, used * 100.0 / quota), 2) if quota else 0,
-            "reset_at": datetime.fromtimestamp(reset_ts, CST).strftime("%Y-%m-%d %H:%M") if reset_ts else "",
-        }
-        with _ry_lock:
-            _ry_cache["t"] = time.time()
-            _ry_cache["data"] = out
-        return out
-    except Exception:
-        return None
 
 
 def verify_password(password):
@@ -681,13 +636,11 @@ def overview():
                 "credentials": a.get("credentials", {}),
             })
     total_gb = float(cfg.get("total_quota_gb", 1024))
-    official = fetch_rainyun()
     return {
         "time": datetime.now(CST).strftime("%Y-%m-%d %H:%M:%S"),
         "total_quota_gb": total_gb,
         "allocated_gb": round(allocated, 2),
         "unallocated_gb": round(max(0.0, total_gb - allocated), 2),
-        "official": official,
         "accounts": out_accounts,
     }
 

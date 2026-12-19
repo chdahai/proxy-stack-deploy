@@ -36,7 +36,6 @@ _traffic_lock = threading.Lock()
 _ext_cache = {"t": 0.0, "data": None}
 _cpu_state = {"prev": None}
 _svc_cache = {"t": 0.0, "data": None}
-_ry_cache = {"t": 0.0, "data": None}
 
 
 def get_config():
@@ -45,66 +44,6 @@ def get_config():
             return json.load(f)
     except Exception:
         return {}
-
-
-def fetch_rainyun():
-    cfg = get_config()
-    token = str(cfg.get("rainyun_token") or "").strip()
-    if not token:
-        return None
-    now = time.time()
-    with _cache_lock:
-        if _ry_cache["data"] is not None and now - _ry_cache["t"] < 60:
-            return _ry_cache["data"]
-    try:
-        req = urllib.request.Request(
-            "https://api.v2.rainyun.com/product/rcs/?options=%7B%7D",
-            headers={
-                "Authorization": "Bearer " + token,
-                "Accept": "application/json",
-                "User-Agent": "StatusPage/1.0",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=6) as r:
-            data = json.loads(r.read().decode("utf-8", errors="replace"))
-        recs = (data.get("data") or {}).get("Records") or []
-        sid = str(cfg.get("server_id") or "")
-        rec = None
-        for x in recs:
-            if sid and str(x.get("ID")) == sid:
-                rec = x
-                break
-        if rec is None and recs:
-            rec = recs[0]
-        if rec is None:
-            return None
-        plan = rec.get("Plan") or {}
-        quota = int(plan.get("traffic_base_gb") or 1024) * 1024 ** 3
-        remaining = max(0, int(rec.get("TrafficBytes") or 0))
-        used = max(0, quota - remaining)
-        reset_ts = int(rec.get("TrafficResetDate") or 0)
-        reset_at = datetime.fromtimestamp(reset_ts, CST).strftime("%Y-%m-%d %H:%M") if reset_ts else ""
-        out = {
-            "source": "雨云官方 API",
-            "official": True,
-            "quota": quota,
-            "remaining": remaining,
-            "total": used,
-            "percent": round(min(100.0, used * 100.0 / quota), 2) if quota else 0,
-            "today": int(rec.get("TrafficBytesToday") or 0),
-            "reset_at": reset_at,
-            "month": reset_at,
-            "status": rec.get("Status", ""),
-            "rx": None,
-            "tx": None,
-            "interface": IFACE,
-        }
-        with _cache_lock:
-            _ry_cache["t"] = time.time()
-            _ry_cache["data"] = out
-        return out
-    except Exception:
-        return None
 
 
 def run(cmd, timeout=5):
@@ -123,9 +62,6 @@ def read_file(path):
 
 
 def get_traffic():
-    official = fetch_rainyun()
-    if official is not None:
-        return official
     state = update_traffic_state()
     offset = 0
     try:
@@ -149,8 +85,7 @@ def get_traffic():
         "quota": QUOTA_BYTES,
         "remaining": remaining,
         "percent": round(percent, 2),
-        "source": "本地统计（/proc/net/dev，API 不可用时兜底）",
-        "official": False,
+        "source": "本机网卡统计（/proc/net/dev）",
         "interface": IFACE,
         "since": state.get("since", ""),
     }

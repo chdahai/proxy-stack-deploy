@@ -103,12 +103,12 @@
       <section class="card span-3">
         <div class="card-title">套餐总流量</div>
         <div class="big" id="totalQuota">--<small>GB</small></div>
-        <div class="muted" id="officialReset" style="margin-top:6px"></div>
+        <div class="muted" id="cycleHint" style="margin-top:6px"></div>
       </section>
       <section class="card span-3">
-        <div class="card-title">官方已用 / 剩余</div>
-        <div class="big" id="officialRemaining">--<small>GB 剩余</small></div>
-        <div class="muted" id="officialUsed" style="margin-top:6px"></div>
+        <div class="card-title">主账号已用</div>
+        <div class="big" id="mainUsed">--<small>GB 已用</small></div>
+        <div class="muted" id="mainUsedHint" style="margin-top:6px"></div>
       </section>
       <section class="card span-3">
         <div class="card-title">已分配配额</div>
@@ -355,16 +355,11 @@ async function loadOverview() {
     $('totalQuota').innerHTML = d.total_quota_gb.toFixed(0) + '<small>GB</small>';
     $('allocated').innerHTML = d.allocated_gb.toFixed(1) + '<small>GB</small>';
     $('unallocated').innerHTML = d.unallocated_gb.toFixed(1) + '<small>GB</small>';
-    const off = d.official;
-    if (off) {
-      $('officialRemaining').innerHTML = (off.remaining / GB).toFixed(2) + '<small>GB 剩余</small>';
-      $('officialUsed').textContent = `已用 ${(off.used / GB).toFixed(2)} GB / ${(off.quota / GB).toFixed(0)} GB`;
-      $('officialReset').textContent = '下次重置：' + (off.reset_at || '--');
-    } else {
-      $('officialRemaining').innerHTML = '--<small>GB</small>';
-      $('officialUsed').textContent = '雨云 API 暂不可用';
-      $('officialReset').textContent = '';
-    }
+    const mainAcc = (d.accounts || []).find(a => a.type === 'main');
+    const mainUsed = mainAcc ? (mainAcc.used || 0) : 0;
+    $('mainUsed').innerHTML = (mainUsed / GB).toFixed(2) + '<small>GB 已用</small>';
+    $('mainUsedHint').textContent = '主账号不计配额，仅统计流量';
+    $('cycleHint').textContent = '';
     renderAccounts(d.accounts || []);
   } catch (e) {
     if (e.message !== '未登录') toast(e.message, true);

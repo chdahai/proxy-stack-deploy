@@ -11,8 +11,6 @@
 #   ADMIN_PASSWORD   管理面板密码，留空自动生成
 #   TOTAL_QUOTA_GB   套餐总流量 GB，默认 1024
 #   CYCLE_DAY/HOUR/MINUTE  流量重置日/时/分，默认 1/0/0
-#   RAINYUN_TOKEN    雨云 API Token（可留空，状态页将回退本地统计）
-#   RAINYUN_SERVER_ID 雨云服务器 ID（可留空）
 #   ASSUME_YES=1     非交互模式，全部使用默认值
 set -euo pipefail
 
@@ -56,8 +54,6 @@ ask TOTAL_QUOTA_GB "套餐总流量 GB" "1024"
 ask CYCLE_DAY "流量重置日（1-28）" "1"
 ask CYCLE_HOUR "流量重置时（0-23）" "0"
 ask CYCLE_MINUTE "流量重置分（0-59）" "0"
-ask RAINYUN_TOKEN "雨云 API Token（可留空）" ""
-ask RAINYUN_SERVER_ID "雨云服务器 ID（可留空）" ""
 [[ "$SNI" =~ ^[A-Za-z0-9.-]+$ ]] || die "伪装域名格式不正确"
 [[ "$CYCLE_DAY" =~ ^[0-9]+$ ]] && [ "$CYCLE_DAY" -ge 1 ] && [ "$CYCLE_DAY" -le 28 ] || die "重置日需为 1-28"
 
@@ -219,7 +215,7 @@ sed -i "s|www\.apple\.com|${SNI}|g" "$ACC_DIR/admin_server.py"
 sed -i "s|const REGION = '香港';|const REGION = '${REGION}';|" "$SP_DIR/index.html"
 
 export SERVER_ADDR SNI UUID PRIV PUBKEY SHORT_ID HY2_PASS ADMIN_PASSWORD \
-       TOTAL_QUOTA_GB CYCLE_DAY CYCLE_HOUR CYCLE_MINUTE RAINYUN_TOKEN RAINYUN_SERVER_ID
+       TOTAL_QUOTA_GB CYCLE_DAY CYCLE_HOUR CYCLE_MINUTE
 python3 - <<'PY'
 import hashlib, json, os, secrets
 from datetime import datetime, timedelta, timezone
@@ -278,10 +274,7 @@ auth = {
     "hash": hashlib.pbkdf2_hmac("sha256", os.environ["ADMIN_PASSWORD"].encode(), salt, 200000).hex(),
     "iterations": 200000,
 }
-sid = os.environ.get("RAINYUN_SERVER_ID") or ""
 sp = {
-    "rainyun_token": os.environ.get("RAINYUN_TOKEN") or "",
-    "server_id": int(sid) if sid.isdigit() else 0,
     "allowed_ips": ["127.0.0.1", "::1", server],
 }
 
