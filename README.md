@@ -10,7 +10,7 @@
 - **多账号管理**：在网页后台创建子账号，自动分配独立端口、UUID、Reality 密钥和 Hysteria2 密码
 - **流量配额**：基于 iptables 按账号统计上下行流量，超出配额自动停用对应服务，下个周期自动恢复
 - **订阅链接**：每个账号生成免登录订阅地址，Clash Verge 可直接远程更新，支持 `Subscription-Userinfo` 显示用量
-- **状态页**：CPU / 内存 / 磁盘 / 流量 / 节点服务状态 / 外网连通性，可对接雨云 API，未配置时回退本机网卡统计
+- **状态页**：CPU / 内存 / 磁盘 / 流量 / 节点服务状态 / 外网连通性，流量按本机网卡统计
 - **访问控制**：状态页与管理后台默认仅允许本机或白名单 IP（经代理出口）访问，登录使用 PBKDF2 密码 + CSRF 校验
 
 ## 目录结构
@@ -62,8 +62,7 @@ sudo bash install.sh
 2. 状态页地区（默认 `香港`）
 3. 套餐总流量 GB（默认 `1024`）
 4. 流量重置日 / 时 / 分（默认 `1 / 0 / 0`）
-5. 雨云 API Token 与服务器 ID（可留空）
-6. 管理面板密码（留空自动生成）
+5. 管理面板密码（留空自动生成）
 
 完成后终端会打印状态页地址、管理台地址、主账号订阅链接和节点凭据。
 
@@ -73,8 +72,6 @@ sudo bash install.sh
 sudo SNI=www.apple.com \
      ADMIN_PASSWORD='你的密码' \
      TOTAL_QUOTA_GB=1024 \
-     RAINYUN_TOKEN='' \
-     RAINYUN_SERVER_ID='' \
      ASSUME_YES=1 \
      bash install.sh
 ```
@@ -89,8 +86,6 @@ sudo SNI=www.apple.com \
 | `ADMIN_PASSWORD` | 管理面板密码 | 自动生成 |
 | `TOTAL_QUOTA_GB` | 套餐总流量 | `1024` |
 | `CYCLE_DAY` / `CYCLE_HOUR` / `CYCLE_MINUTE` | 流量重置时间 | `1 / 0 / 0` |
-| `RAINYUN_TOKEN` | 雨云 API Token | 空 |
-| `RAINYUN_SERVER_ID` | 雨云服务器 ID | 空 |
 | `ASSUME_YES` | 设为 `1` 时全用默认值 | 未设置 |
 
 ## 部署后的服务
@@ -123,7 +118,7 @@ sudo SNI=www.apple.com \
 
 **端口被占用导致安装中断**：脚本会在安装前检查 443、8443、8080、8081，请先停止占用进程或修改脚本顶部端口常量。
 
-**状态页没有官方流量数据**：未填写 `RAINYUN_TOKEN` 时会显示本机网卡统计，流量口径与云厂商账单可能不同。
+**状态页流量与账单不一致**：状态页按本机网卡收发字节统计，与云厂商计费口径可能存在差异，仅作参考。
 
 **子账号无法连接**：确认对应 `xray-subN` / `hysteria-subN` 服务为 active，且安全组已放行分配的端口。
 
