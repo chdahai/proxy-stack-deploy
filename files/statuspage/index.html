@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>服务器状态 · 流量监控</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --card: #121a2e;
+    --card2: #16203a;
+    --border: #24304d;
+    --text: #e8eefc;
+    --muted: #8fa0c0;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 20% -10%, #1a2547 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px 48px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: 0.3px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(52,211,153,.12); color: var(--green); font-size: 12px; border: 1px solid rgba(52,211,153,.25); }
+  .tag-sky { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; background: #38bdf8; color: #ffd700; font-size: 12px; font-weight: 600; border: 1px solid rgba(255,215,0,.55); box-shadow: 0 0 10px rgba(56,189,248,.35); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+  .card {
+    background: linear-gradient(180deg, var(--card2), var(--card));
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25);
+  }
+  .span-12 { grid-column: span 12; }
+  .span-6 { grid-column: span 6; }
+  .span-4 { grid-column: span 4; }
+  .span-3 { grid-column: span 3; }
+  @media (max-width: 820px) {
+    .span-6, .span-4, .span-3 { grid-column: span 12; }
+  }
+  .card-title { color: var(--muted); font-size: 13px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .big { font-size: 30px; font-weight: 700; line-height: 1.15; }
+  .big small { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .traffic-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .bar { height: 10px; background: #1e2a45; border-radius: 999px; overflow: hidden; margin: 14px 0 10px; }
+  .bar > i { display: block; height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--blue), var(--purple)); transition: width .4s ease; }
+  .traffic-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; gap: 10px; flex-wrap: wrap; }
+  .metric { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .metric + .metric { margin-top: 10px; }
+  .metric .label { color: var(--muted); font-size: 13px; }
+  .metric .val { font-size: 15px; font-weight: 600; }
+  .mini-bar { height: 5px; border-radius: 99px; background: #1e2a45; margin-top: 6px; overflow: hidden; }
+  .mini-bar > i { display: block; height: 100%; background: var(--blue); width: 0%; transition: width .4s ease; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dashed rgba(143,160,192,.16); font-size: 14px; }
+  ul.list li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .svc-name { display: flex; align-items: center; gap: 8px; }
+  .status-up { color: var(--green); }
+  .status-down { color: var(--red); }
+  .muted { color: var(--muted); font-size: 12px; }
+  footer { margin-top: 18px; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .err { color: var(--red); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>服务器状态监控</h1>
+      <div class="sub" id="subtitle">加载中…</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="pill" id="online-pill"><span class="dot"></span> 自动刷新 · 5s</span>
+      <span class="tag-sky">圣聆初雪</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card span-12">
+      <div class="card-title">
+        <span>本月流量</span>
+        <span class="muted" id="traffic-month"></span>
+      </div>
+      <div class="traffic-row">
+        <div>
+          <div class="big" id="traffic-remaining">--<small>GB 剩余</small></div>
+        </div>
+        <div style="text-align:right">
+          <div class="big" id="traffic-percent">--<small>% 已用</small></div>
+          <div class="muted" id="traffic-used" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <div class="bar"><i id="traffic-bar"></i></div>
+      <div class="traffic-meta" id="traffic-meta">
+        <span>加载中…</span>
+      </div>
+    </section>
+
+    <section class="card span-12" id="family-card" style="display:none">
+      <div class="card-title">
+        <span>子用户账号流量（独立凭据 · 每月 18 日 20:48 重置）</span>
+        <span class="muted" id="family-status"></span>
+      </div>
+      <div class="traffic-row">
+        <div>
+          <div class="big" id="family-remaining">--<small>GB 剩余</small></div>
+          <div class="muted" id="family-cycle" style="margin-top:6px"></div>
+        </div>
+        <div style="text-align:right">
+          <div class="big" id="family-percent">--<small>% 已用</small></div>
+          <div class="muted" id="family-used" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <div class="bar"><i id="family-bar"></i></div>
+    </section>
+
+    <section class="card span-6">
+      <div class="card-title">系统状态</div>
+      <div class="metric"><span class="label">CPU 使用率</span><span class="val" id="cpu-val">--</span></div>
+      <div class="mini-bar"><i id="cpu-bar"></i></div>
+      <div class="metric"><span class="label">内存</span><span class="val" id="mem-val">--</span></div>
+      <div class="mini-bar"><i id="mem-bar"></i></div>
+      <div class="metric"><span class="label">磁盘</span><span class="val" id="disk-val">--</span></div>
+      <div class="mini-bar"><i id="disk-bar"></i></div>
+      <div class="metric"><span class="label">负载 / 运行时间</span><span class="val" id="load-val">--</span></div>
+    </section>
+
+    <section class="card span-6">
+      <div class="card-title">服务状态</div>
+      <ul class="list" id="services-list"><li class="muted">加载中…</li></ul>
+      <div class="card-title" style="margin-top:16px">外网连通性</div>
+      <ul class="list" id="external-list"><li class="muted">加载中…</li></ul>
+    </section>
+  </div>
+
+  <footer>
+    <span id="footer-time">--</span>
+  </footer>
+  <div class="err" id="err"></div>
+</div>
+
+<script>
+const GB = 1024 * 1024 * 1024;
+const REGION = '香港';
+function fmtBytes(n) {
+  if (n === null || n === undefined) return '--';
+  if (n >= GB) return (n / GB).toFixed(2) + ' GB';
+  if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+  if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+  return n + ' B';
+}
+function fmtUptime(sec) {
+  sec = Math.floor(sec || 0);
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  return (d > 0 ? d + '天 ' : '') + h + '小时 ' + m + '分';
+}
+function setBar(id, pct, color) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+  if (color) el.style.background = color;
+}
+function colorFor(pct) {
+  if (pct >= 85) return 'var(--red)';
+  if (pct >= 60) return 'var(--yellow)';
+  return null;
+}
+async function load() {
+  try {
+    const r = await fetch('/api/status', { cache: 'no-store' });
+    const d = await r.json();
+    document.getElementById('err').textContent = '';
+    document.getElementById('subtitle').textContent = REGION ? '主机 · ' + REGION : '主机';
+    document.getElementById('footer-time').textContent = '更新时间 ' + d.time + ' (UTC+8)';
+
+    const t = d.traffic;
+    document.getElementById('traffic-month').textContent = t.official ? ('下次重置 ' + (t.reset_at || '')) : (t.month || '');
+    document.getElementById('traffic-remaining').innerHTML = (t.remaining / GB).toFixed(2) + '<small>GB 剩余</small>';
+    document.getElementById('traffic-percent').innerHTML = t.percent.toFixed(2) + '<small>% 已用</small>';
+    document.getElementById('traffic-used').textContent = '已用 ' + fmtBytes(t.total) + ' / ' + fmtBytes(t.quota);
+    setBar('traffic-bar', t.percent, colorFor(t.percent));
+    const meta = [];
+    if (t.rx != null) meta.push('下行：' + fmtBytes(t.rx));
+    if (t.tx != null) meta.push('上行：' + fmtBytes(t.tx));
+    if (t.today != null) meta.push('今日：' + fmtBytes(t.today));
+    meta.push('已用合计：' + fmtBytes(t.total));
+    if (t.reset_at) meta.push('流量重置：' + t.reset_at);
+    document.getElementById('traffic-meta').innerHTML = meta.map(x => '<span>' + x + '</span>').join('');
+
+    const fam = d.family;
+    const famCard = document.getElementById('family-card');
+    if (fam) {
+      famCard.style.display = '';
+      document.getElementById('family-remaining').innerHTML = (fam.remaining / GB).toFixed(2) + '<small>GB 剩余</small>';
+      document.getElementById('family-percent').innerHTML = fam.percent.toFixed(2) + '<small>% 已用</small>';
+      document.getElementById('family-used').textContent = '已用 ' + fmtBytes(fam.used) + ' / ' + fmtBytes(fam.quota);
+      document.getElementById('family-status').textContent = fam.blocked ? '已停用（超限）' : '正常';
+      document.getElementById('family-cycle').textContent = '周期开始：' + (fam.cycle_start || '').replace('T', ' ').slice(0, 16);
+      setBar('family-bar', fam.percent, colorFor(fam.percent));
+    } else {
+      famCard.style.display = 'none';
+    }
+
+    const s = d.system;
+    document.getElementById('cpu-val').textContent = s.cpu.toFixed(1) + '%';
+    setBar('cpu-bar', s.cpu, colorFor(s.cpu));
+    const mem = s.memory;
+    document.getElementById('mem-val').textContent = fmtBytes(mem.used) + ' / ' + fmtBytes(mem.total) + ' (' + mem.percent + '%)';
+    setBar('mem-bar', mem.percent, colorFor(mem.percent));
+    const disk = s.disk;
+    document.getElementById('disk-val').textContent = fmtBytes(disk.used) + ' / ' + fmtBytes(disk.total) + ' (' + disk.percent + '%)';
+    setBar('disk-bar', disk.percent, colorFor(disk.percent));
+    document.getElementById('load-val').textContent = s.load.join(' / ') + ' · ' + fmtUptime(s.uptime);
+
+    const svc = document.getElementById('services-list');
+    svc.innerHTML = d.services.map(x => `
+      <li>
+        <span class="svc-name"><span class="dot ${x.up ? 'status-up' : 'status-down'}"></span>${x.name}</span>
+        <span class="${x.up ? 'status-up' : 'status-down'}">${x.up ? '正常' : '异常'} <span class="muted">${x.port}</span></span>
+      </li>`).join('');
+
+    const ext = document.getElementById('external-list');
+    ext.innerHTML = d.external.map(x => `
+      <li>
+        <span class="svc-name"><span class="dot ${x.up ? 'status-up' : 'status-down'}"></span>${x.name}</span>
+        <span class="${x.up ? 'status-up' : 'status-down'}">${x.up ? '可达' : '不可达'} <span class="muted">${x.ms} ms</span></span>
+      </li>`).join('');
+  } catch (e) {
+    document.getElementById('err').textContent = '获取状态失败：' + e;
+  }
+}
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

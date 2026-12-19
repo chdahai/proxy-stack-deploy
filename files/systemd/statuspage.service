@@ -1,0 +1,12 @@
+[Unit]
+Description=Personal Server Status Page
+After=network.target vnstat.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/statuspage/server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
